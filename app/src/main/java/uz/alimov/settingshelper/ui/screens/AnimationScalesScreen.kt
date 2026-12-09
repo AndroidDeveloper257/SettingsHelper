@@ -64,7 +64,8 @@ fun AnimationScalesScreen(
         animatorScale = readAnimationScale(context, Settings.Global.ANIMATOR_DURATION_SCALE)
     }
 
-    fun updateScale(key: String, targetVal: AnimationScaleValue, onSuccess: () -> Unit) {
+    fun updateScale(key: String, currentVal: AnimationScaleValue, targetVal: AnimationScaleValue, onSuccess: () -> Unit) {
+        if (currentVal == targetVal) return
         if (applyAnimationScale(context, key, targetVal)) {
             onSuccess()
             onShowToast("Animation scale updated to ${targetVal.label}", false, null)
@@ -75,6 +76,10 @@ fun AnimationScalesScreen(
     }
 
     fun applyPreset(presetVal: AnimationScaleValue, label: String) {
+        if (windowScale == presetVal && transitionScale == presetVal && animatorScale == presetVal) {
+            return
+        }
+
         val wOk = applyAnimationScale(context, Settings.Global.WINDOW_ANIMATION_SCALE, presetVal)
         val tOk = applyAnimationScale(context, Settings.Global.TRANSITION_ANIMATION_SCALE, presetVal)
         val aOk = applyAnimationScale(context, Settings.Global.ANIMATOR_DURATION_SCALE, presetVal)
@@ -171,7 +176,7 @@ fun AnimationScalesScreen(
             description = "Controls the speed of opening and closing window animations.",
             selectedValue = windowScale,
             onValueSelected = { newVal ->
-                updateScale(Settings.Global.WINDOW_ANIMATION_SCALE, newVal) {
+                updateScale(Settings.Global.WINDOW_ANIMATION_SCALE, windowScale, newVal) {
                     windowScale = newVal
                 }
             }
@@ -183,7 +188,7 @@ fun AnimationScalesScreen(
             description = "Controls the speed of screen transition animations between activities or views.",
             selectedValue = transitionScale,
             onValueSelected = { newVal ->
-                updateScale(Settings.Global.TRANSITION_ANIMATION_SCALE, newVal) {
+                updateScale(Settings.Global.TRANSITION_ANIMATION_SCALE, transitionScale, newVal) {
                     transitionScale = newVal
                 }
             }
@@ -195,7 +200,7 @@ fun AnimationScalesScreen(
             description = "Controls the duration speed of view and property animators.",
             selectedValue = animatorScale,
             onValueSelected = { newVal ->
-                updateScale(Settings.Global.ANIMATOR_DURATION_SCALE, newVal) {
+                updateScale(Settings.Global.ANIMATOR_DURATION_SCALE, animatorScale, newVal) {
                     animatorScale = newVal
                 }
             }

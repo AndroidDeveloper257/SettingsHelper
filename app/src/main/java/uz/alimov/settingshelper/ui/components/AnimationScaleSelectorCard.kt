@@ -83,7 +83,11 @@ fun AnimationScaleSelectorCard(
                 AnimationScaleValue.entries.forEach { scaleOption ->
                     FilterChip(
                         selected = selectedValue == scaleOption,
-                        onClick = { onValueSelected(scaleOption) },
+                        onClick = {
+                            if (selectedValue != scaleOption) {
+                                onValueSelected(scaleOption)
+                            }
+                        },
                         label = { Text(scaleOption.label) }
                     )
                 }
