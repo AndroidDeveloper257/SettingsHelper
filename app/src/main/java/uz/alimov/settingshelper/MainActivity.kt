@@ -6,6 +6,9 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.fragment.app.FragmentActivity
@@ -25,15 +28,17 @@ class MainActivity : FragmentActivity() {
 
         setContent {
             SettingsHelperTheme {
-                if (viewModel.isUnlocked.value) {
+                Box(modifier = Modifier.fillMaxSize()) {
                     AppNavigation(
                         onLockRequested = { viewModel.isUnlocked.value = false }
                     )
-                } else {
-                    LockOverlayScreen(
-                        authErrorText = viewModel.authError.value,
-                        onAuthenticateRequested = { promptBiometric() }
-                    )
+
+                    if (!viewModel.isUnlocked.value) {
+                        LockOverlayScreen(
+                            authErrorText = viewModel.authError.value,
+                            onAuthenticateRequested = { promptBiometric() }
+                        )
+                    }
                 }
             }
         }

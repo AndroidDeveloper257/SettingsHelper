@@ -21,8 +21,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -35,7 +35,6 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import kotlinx.coroutines.delay
 import uz.alimov.settingshelper.model.AppToast
 import uz.alimov.settingshelper.ui.components.CustomToastHost
 import uz.alimov.settingshelper.ui.screens.AnimationScalesScreen
@@ -61,22 +60,17 @@ fun AppNavigation(
     var hasPermission by remember {
         mutableStateOf(checkWriteSecureSettingsPermission(context))
     }
-    var activeToast by remember {
-        mutableStateOf<AppToast?>(null)
-    }
+    val toastList = remember { mutableStateListOf<AppToast>() }
     var refreshTrigger by remember {
         mutableStateOf(0L)
     }
 
     fun showToast(msg: String, isError: Boolean = false, icon: ImageVector? = null) {
-        activeToast = AppToast(msg, isError, icon)
-    }
-
-    LaunchedEffect(activeToast) {
-        if (activeToast != null) {
-            delay(3000)
-            activeToast = null
+        val newToast = AppToast(message = msg, isError = isError, icon = icon, id = System.currentTimeMillis())
+        if (toastList.size >= 3) {
+            toastList.removeAt(0)
         }
+        toastList.add(newToast)
     }
 
     Scaffold(
@@ -170,7 +164,8 @@ fun AppNavigation(
             }
 
             CustomToastHost(
-                toast = activeToast,
+                toasts = toastList,
+                onDismiss = { toastToRemove -> toastList.remove(toastToRemove) },
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .padding(bottom = ElementSizes.toastBottomPadding)

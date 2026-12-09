@@ -19,6 +19,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Notifications
@@ -41,6 +42,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import uz.alimov.settingshelper.model.LockScreenNotificationOption
+import uz.alimov.settingshelper.service.TestingMenuLauncher
 import uz.alimov.settingshelper.ui.components.NotificationOptionItem
 import uz.alimov.settingshelper.ui.components.PermissionRequiredCard
 import uz.alimov.settingshelper.ui.components.ShortcutCard
@@ -231,13 +233,31 @@ fun HomeScreen(
             }
         }
 
-        // Shortcut 2: Animation Scales
+        // Card 2: Animation Scales
         ShortcutCard(
             title = "Animation Scales",
             subtitle = "Control Window, Transition, and Animator duration scale speeds from Developer Options.",
             statusBadge = "W: ${windowScale.label} | T: ${transitionScale.label} | A: ${animatorScale.label}",
             icon = Icons.Default.Speed,
             onClick = onNavigateToAnimationScales
+        )
+
+        // Card 3: Testing Menu (Xiaomi)
+        ShortcutCard(
+            title = "Testing Menu (Xiaomi)",
+            subtitle = "Direct shortcut to open hidden Testing page (Phone & Wi-Fi info).",
+            statusBadge = "Shortcut",
+            icon = Icons.Default.Build,
+            onClick = {
+                val launched = TestingMenuLauncher.launch(context)
+                if (!launched) {
+                    onShowToast(
+                        "Unable to open Testing menu. Open Settings → About phone → Detailed info → tap Internal storage 5 times.",
+                        true,
+                        null
+                    )
+                }
+            }
         )
     }
 }
