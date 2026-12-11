@@ -1,5 +1,6 @@
 package uz.alimov.settingshelper.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -15,6 +16,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -25,6 +27,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import uz.alimov.settingshelper.model.AnimationScaleValue
 import uz.alimov.settingshelper.ui.components.AnimationScaleSelectorCard
 import uz.alimov.settingshelper.ui.components.PermissionRequiredCard
@@ -37,6 +40,18 @@ fun AnimationScalesScreen(
     state: AnimationScalesState,
     onIntent: (AnimationScalesIntent) -> Unit
 ) {
+    val isAllPointFive = state.windowScale == AnimationScaleValue.POINT_FIVE &&
+            state.transitionScale == AnimationScaleValue.POINT_FIVE &&
+            state.animatorScale == AnimationScaleValue.POINT_FIVE
+
+    val isAllOne = state.windowScale == AnimationScaleValue.ONE &&
+            state.transitionScale == AnimationScaleValue.ONE &&
+            state.animatorScale == AnimationScaleValue.ONE
+
+    val isAllOff = state.windowScale == AnimationScaleValue.OFF &&
+            state.transitionScale == AnimationScaleValue.OFF &&
+            state.animatorScale == AnimationScaleValue.OFF
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -85,24 +100,24 @@ fun AnimationScalesScreen(
                     horizontalArrangement = Arrangement.spacedBy(MaterialTheme.dimensions.padding.small),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Button(
+                    PresetButton(
+                        label = "All 0.5x",
+                        isSelected = isAllPointFive,
                         onClick = { onIntent(AnimationScalesIntent.ApplyPreset(AnimationScaleValue.POINT_FIVE, "Speed Up (0.5x)")) },
                         modifier = Modifier.weight(1f)
-                    ) {
-                        Text("All 0.5x")
-                    }
-                    OutlinedButton(
+                    )
+                    PresetButton(
+                        label = "All 1.0x",
+                        isSelected = isAllOne,
                         onClick = { onIntent(AnimationScalesIntent.ApplyPreset(AnimationScaleValue.ONE, "Default (1.0x)")) },
                         modifier = Modifier.weight(1f)
-                    ) {
-                        Text("All 1.0x")
-                    }
-                    OutlinedButton(
+                    )
+                    PresetButton(
+                        label = "All Off",
+                        isSelected = isAllOff,
                         onClick = { onIntent(AnimationScalesIntent.ApplyPreset(AnimationScaleValue.OFF, "Animations Off")) },
                         modifier = Modifier.weight(1f)
-                    ) {
-                        Text("All Off")
-                    }
+                    )
                 }
             }
         }
@@ -136,5 +151,42 @@ fun AnimationScalesScreen(
                 onIntent(AnimationScalesIntent.UpdateAnimatorScale(newVal))
             }
         )
+    }
+}
+
+@Composable
+private fun PresetButton(
+    label: String,
+    isSelected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val primaryColor = MaterialTheme.colorScheme.primary
+
+    if (isSelected) {
+        Button(
+            onClick = onClick,
+            colors = ButtonDefaults.buttonColors(
+                containerColor = primaryColor,
+                contentColor = MaterialTheme.colorScheme.onPrimary
+            ),
+            modifier = modifier
+        ) {
+            Text(label, fontWeight = FontWeight.SemiBold)
+        }
+    } else {
+        OutlinedButton(
+            onClick = onClick,
+            border = BorderStroke(
+                width = 1.dp,
+                color = primaryColor
+            ),
+            colors = ButtonDefaults.outlinedButtonColors(
+                contentColor = primaryColor
+            ),
+            modifier = modifier
+        ) {
+            Text(label, fontWeight = FontWeight.SemiBold)
+        }
     }
 }
