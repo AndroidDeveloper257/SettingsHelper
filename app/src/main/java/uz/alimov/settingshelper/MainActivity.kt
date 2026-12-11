@@ -3,23 +3,26 @@ package uz.alimov.settingshelper
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.viewModels
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.fragment.app.FragmentActivity
+import org.koin.androidx.viewmodel.ext.android.viewModel
 import uz.alimov.settingshelper.navigation.AppNavigation
 import uz.alimov.settingshelper.ui.screens.LockOverlayScreen
 import uz.alimov.settingshelper.ui.theme.SettingsHelperTheme
+import uz.alimov.settingshelper.viewmodel.MainLockIntent
 import uz.alimov.settingshelper.viewmodel.MainViewModel
 
 class MainActivity : FragmentActivity() {
 
-    private val viewModel: MainViewModel by viewModels()
+    private val viewModel: MainViewModel by viewModel()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
@@ -28,14 +31,16 @@ class MainActivity : FragmentActivity() {
 
         setContent {
             SettingsHelperTheme {
+                val lockState by viewModel.uiState.collectAsState()
+
                 Box(modifier = Modifier.fillMaxSize()) {
                     AppNavigation(
-                        onLockRequested = { viewModel.isUnlocked.value = false }
+                        onLockRequested = { viewModel.processIntent(MainLockIntent.LockRequested) }
                     )
 
-                    if (!viewModel.isUnlocked.value) {
+                    if (!lockState.isUnlocked) {
                         LockOverlayScreen(
-                            authErrorText = viewModel.authError.value,
+                            authErrorText = lockState.authError,
                             onAuthenticateRequested = { promptBiometric() }
                         )
                     }
@@ -46,17 +51,14 @@ class MainActivity : FragmentActivity() {
 
     override fun onStart() {
         super.onStart()
-        if (!viewModel.isUnlocked.value) {
+        if (!viewModel.uiState.value.isUnlocked) {
             promptBiometric()
         }
     }
 
     override fun onStop() {
         super.onStop()
-        // Do NOT lock if Activity is being recreated for a configuration change (rotation, theme change, etc.)
-        if (!isChangingConfigurations) {
-            viewModel.isUnlocked.value = false
-        }
+        viewModel.processIntent(MainLockIntent.ActivityStopped(isChangingConfigurations))
     }
 
     private fun promptBiometric() {
@@ -74,18 +76,17 @@ class MainActivity : FragmentActivity() {
                     object : BiometricPrompt.AuthenticationCallback() {
                         override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
                             super.onAuthenticationSucceeded(result)
-                            viewModel.isUnlocked.value = true
-                            viewModel.authError.value = null
+                            viewModel.processIntent(MainLockIntent.UnlockSucceeded)
                         }
 
                         override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
                             super.onAuthenticationError(errorCode, errString)
-                            viewModel.authError.value = errString.toString()
+                            viewModel.processIntent(MainLockIntent.UnlockFailed(errString.toString()))
                         }
 
                         override fun onAuthenticationFailed() {
                             super.onAuthenticationFailed()
-                            viewModel.authError.value = "Authentication failed. Please try again."
+                            viewModel.processIntent(MainLockIntent.UnlockFailed("Authentication failed. Please try again."))
                         }
                     }
                 )
@@ -99,16 +100,16 @@ class MainActivity : FragmentActivity() {
                 biometricPrompt.authenticate(promptInfo)
             }
             BiometricManager.BIOMETRIC_ERROR_NO_HARDWARE -> {
-                viewModel.authError.value = "No biometric hardware available on this device."
+                viewModel.processIntent(MainLockIntent.UnlockFailed("No biometric hardware available on this device."))
             }
             BiometricManager.BIOMETRIC_ERROR_HW_UNAVAILABLE -> {
-                viewModel.authError.value = "Biometric hardware is currently unavailable."
+                viewModel.processIntent(MainLockIntent.UnlockFailed("Biometric hardware is currently unavailable."))
             }
             BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED -> {
-                viewModel.authError.value = "No biometrics or device PIN set up. Please set up security in system settings."
+                viewModel.processIntent(MainLockIntent.UnlockFailed("No biometrics or device PIN set up. Please set up security in system settings."))
             }
             else -> {
-                viewModel.authError.value = "Biometric authentication is unavailable."
+                viewModel.processIntent(MainLockIntent.UnlockFailed("Biometric authentication is unavailable."))
             }
         }
     }

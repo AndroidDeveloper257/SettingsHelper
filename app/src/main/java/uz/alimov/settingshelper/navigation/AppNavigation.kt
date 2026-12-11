@@ -21,26 +21,30 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import org.koin.androidx.compose.koinViewModel
 import uz.alimov.settingshelper.model.AppToast
 import uz.alimov.settingshelper.ui.components.CustomToastHost
 import uz.alimov.settingshelper.ui.screens.AnimationScalesScreen
 import uz.alimov.settingshelper.ui.screens.HomeScreen
+import uz.alimov.settingshelper.ui.screens.animations.AnimationScalesEffect
+import uz.alimov.settingshelper.ui.screens.animations.AnimationScalesIntent
+import uz.alimov.settingshelper.ui.screens.animations.AnimationScalesViewModel
+import uz.alimov.settingshelper.ui.screens.home.HomeScreenEffect
+import uz.alimov.settingshelper.ui.screens.home.HomeScreenIntent
+import uz.alimov.settingshelper.ui.screens.home.HomeViewModel
 import uz.alimov.settingshelper.ui.theme.ElementSizes
-import uz.alimov.settingshelper.util.checkWriteSecureSettingsPermission
 
 sealed class Screen(val route: String) {
     data object Home : Screen("home")
@@ -50,27 +54,41 @@ sealed class Screen(val route: String) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AppNavigation(
-    onLockRequested: () -> Unit
+    onLockRequested: () -> Unit,
+    homeViewModel: HomeViewModel = koinViewModel(),
+    animationScalesViewModel: AnimationScalesViewModel = koinViewModel()
 ) {
     val navController = rememberNavController()
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route ?: Screen.Home.route
 
-    val context = LocalContext.current
-    var hasPermission by remember {
-        mutableStateOf(checkWriteSecureSettingsPermission(context))
-    }
     val toastList = remember { mutableStateListOf<AppToast>() }
-    var refreshTrigger by remember {
-        mutableStateOf(0L)
-    }
 
-    fun showToast(msg: String, isError: Boolean = false, icon: ImageVector? = null) {
-        val newToast = AppToast(message = msg, isError = isError, icon = icon, id = System.currentTimeMillis())
+    fun enqueueToast(toast: AppToast) {
         if (toastList.size >= 3) {
             toastList.removeAt(0)
         }
-        toastList.add(newToast)
+        toastList.add(toast)
+    }
+
+    LaunchedEffect(Unit) {
+        homeViewModel.effect.collect { effect ->
+            when (effect) {
+                is HomeScreenEffect.ShowToast -> {
+                    enqueueToast(AppToast(message = effect.message, isError = effect.isError, icon = effect.icon))
+                }
+            }
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        animationScalesViewModel.effect.collect { effect ->
+            when (effect) {
+                is AnimationScalesEffect.ShowToast -> {
+                    enqueueToast(AppToast(message = effect.message, isError = effect.isError, icon = effect.icon))
+                }
+            }
+        }
     }
 
     Scaffold(
@@ -110,9 +128,12 @@ fun AppNavigation(
                 actions = {
                     IconButton(
                         onClick = {
-                            hasPermission = checkWriteSecureSettingsPermission(context)
-                            refreshTrigger = System.currentTimeMillis()
-                            showToast("Refreshed status", false, null)
+                            if (currentRoute == Screen.Home.route) {
+                                homeViewModel.processIntent(HomeScreenIntent.RefreshData)
+                            } else {
+                                animationScalesViewModel.processIntent(AnimationScalesIntent.RefreshData)
+                            }
+                            enqueueToast(AppToast("Refreshed status", isError = false))
                         }
                     ) {
                         Icon(Icons.Default.Refresh, contentDescription = "Refresh")
@@ -141,24 +162,18 @@ fun AppNavigation(
                 popExitTransition = { slideOutHorizontally(targetOffsetX = { it }) + fadeOut() }
             ) {
                 composable(Screen.Home.route) {
+                    val homeState by homeViewModel.uiState.collectAsState()
                     HomeScreen(
-                        hasPermission = hasPermission,
-                        refreshTrigger = refreshTrigger,
-                        onPermissionChecked = {
-                            hasPermission = checkWriteSecureSettingsPermission(context)
-                        },
-                        onNavigateToAnimationScales = { navController.navigate(Screen.AnimationScales.route) },
-                        onShowToast = { msg, isErr, icon -> showToast(msg, isErr, icon) }
+                        state = homeState,
+                        onIntent = homeViewModel::processIntent,
+                        onNavigateToAnimationScales = { navController.navigate(Screen.AnimationScales.route) }
                     )
                 }
                 composable(Screen.AnimationScales.route) {
+                    val scalesState by animationScalesViewModel.uiState.collectAsState()
                     AnimationScalesScreen(
-                        hasPermission = hasPermission,
-                        refreshTrigger = refreshTrigger,
-                        onPermissionChecked = {
-                            hasPermission = checkWriteSecureSettingsPermission(context)
-                        },
-                        onShowToast = { msg, isErr, icon -> showToast(msg, isErr, icon) }
+                        state = scalesState,
+                        onIntent = animationScalesViewModel::processIntent
                     )
                 }
             }

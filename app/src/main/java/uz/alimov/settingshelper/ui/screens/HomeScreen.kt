@@ -1,6 +1,5 @@
 package uz.alimov.settingshelper.ui.screens
 
-import android.provider.Settings
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
@@ -32,64 +31,24 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import uz.alimov.settingshelper.model.LockScreenNotificationOption
-import uz.alimov.settingshelper.service.TestingMenuLauncher
 import uz.alimov.settingshelper.ui.components.NotificationOptionItem
 import uz.alimov.settingshelper.ui.components.PermissionRequiredCard
 import uz.alimov.settingshelper.ui.components.ShortcutCard
+import uz.alimov.settingshelper.ui.screens.home.HomeScreenIntent
+import uz.alimov.settingshelper.ui.screens.home.HomeScreenState
 import uz.alimov.settingshelper.ui.theme.IconSizes
 import uz.alimov.settingshelper.ui.theme.dimensions
-import uz.alimov.settingshelper.util.applyLockScreenOption
-import uz.alimov.settingshelper.util.readAnimationScale
-import uz.alimov.settingshelper.util.readCurrentLockScreenOption
 
 @Composable
 fun HomeScreen(
-    hasPermission: Boolean,
-    refreshTrigger: Long,
-    onPermissionChecked: () -> Unit,
-    onNavigateToAnimationScales: () -> Unit,
-    onShowToast: (String, Boolean, ImageVector?) -> Unit
+    state: HomeScreenState,
+    onIntent: (HomeScreenIntent) -> Unit,
+    onNavigateToAnimationScales: () -> Unit
 ) {
-    val context = LocalContext.current
-
-    var currentNotificationOption by remember(hasPermission, refreshTrigger) {
-        mutableStateOf(readCurrentLockScreenOption(context))
-    }
-    var isNotificationsExpanded by remember {
-        mutableStateOf(false)
-    }
-
-    val windowScale = remember(hasPermission, refreshTrigger) {
-        readAnimationScale(context, Settings.Global.WINDOW_ANIMATION_SCALE)
-    }
-    val transitionScale = remember(hasPermission, refreshTrigger) {
-        readAnimationScale(context, Settings.Global.TRANSITION_ANIMATION_SCALE)
-    }
-    val animatorScale = remember(hasPermission, refreshTrigger) {
-        readAnimationScale(context, Settings.Global.ANIMATOR_DURATION_SCALE)
-    }
-
-    val onOptionSelected: (LockScreenNotificationOption) -> Unit = { option ->
-        if (applyLockScreenOption(context, option)) {
-            currentNotificationOption = option
-            onShowToast("Notification settings updated", false, null)
-        } else {
-            onPermissionChecked()
-            currentNotificationOption = readCurrentLockScreenOption(context)
-            onShowToast("Permission denied. Grant WRITE_SECURE_SETTINGS via ADB.", true, null)
-        }
-    }
-
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -97,17 +56,10 @@ fun HomeScreen(
             .padding(MaterialTheme.dimensions.padding.large),
         verticalArrangement = Arrangement.spacedBy(MaterialTheme.dimensions.padding.large)
     ) {
-        if (!hasPermission) {
+        if (!state.hasPermission) {
             PermissionRequiredCard(
-                onCheckAgain = {
-                    onPermissionChecked()
-                    if (hasPermission) {
-                        onShowToast("Permission granted!", false, null)
-                    } else {
-                        onShowToast("Permission missing", true, null)
-                    }
-                },
-                onShowToast = onShowToast
+                onCheckAgain = { onIntent(HomeScreenIntent.RefreshData) },
+                onShowToast = { _, _, _ -> }
             )
         }
 
@@ -120,7 +72,7 @@ fun HomeScreen(
 
         // Expandable Card 1: Lock Screen Notifications
         Card(
-            onClick = { isNotificationsExpanded = !isNotificationsExpanded },
+            onClick = { onIntent(HomeScreenIntent.ToggleNotificationsExpanded) },
             colors = CardDefaults.cardColors(
                 containerColor = MaterialTheme.colorScheme.surfaceContainer
             ),
@@ -172,7 +124,7 @@ fun HomeScreen(
                             color = MaterialTheme.colorScheme.secondaryContainer
                         ) {
                             Text(
-                                text = when (currentNotificationOption) {
+                                text = when (state.notificationOption) {
                                     LockScreenNotificationOption.SHOW_ALL -> "Show all content"
                                     LockScreenNotificationOption.HIDE_CONTENT -> "Hide content"
                                     LockScreenNotificationOption.HIDE_ALL -> "Notifications hidden"
@@ -190,17 +142,17 @@ fun HomeScreen(
 
                     Spacer(modifier = Modifier.width(MaterialTheme.dimensions.padding.small))
 
-                    IconButton(onClick = { isNotificationsExpanded = !isNotificationsExpanded }) {
+                    IconButton(onClick = { onIntent(HomeScreenIntent.ToggleNotificationsExpanded) }) {
                         Icon(
-                            imageVector = if (isNotificationsExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                            contentDescription = if (isNotificationsExpanded) "Collapse" else "Expand",
+                            imageVector = if (state.isNotificationsCardExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                            contentDescription = if (state.isNotificationsCardExpanded) "Collapse" else "Expand",
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
 
                 AnimatedVisibility(
-                    visible = isNotificationsExpanded,
+                    visible = state.isNotificationsCardExpanded,
                     enter = expandVertically(),
                     exit = shrinkVertically()
                 ) {
@@ -211,22 +163,22 @@ fun HomeScreen(
                         NotificationOptionItem(
                             title = "Show notifications and content",
                             description = "All notification details and content are visible on the lock screen.",
-                            selected = currentNotificationOption == LockScreenNotificationOption.SHOW_ALL,
-                            onSelect = { onOptionSelected(LockScreenNotificationOption.SHOW_ALL) }
+                            selected = state.notificationOption == LockScreenNotificationOption.SHOW_ALL,
+                            onSelect = { onIntent(HomeScreenIntent.SelectNotificationOption(LockScreenNotificationOption.SHOW_ALL)) }
                         )
 
                         NotificationOptionItem(
                             title = "Show notifications, but hide content",
                             description = "Notifications appear on the lock screen, but sensitive contents remain hidden until unlocked.",
-                            selected = currentNotificationOption == LockScreenNotificationOption.HIDE_CONTENT,
-                            onSelect = { onOptionSelected(LockScreenNotificationOption.HIDE_CONTENT) }
+                            selected = state.notificationOption == LockScreenNotificationOption.HIDE_CONTENT,
+                            onSelect = { onIntent(HomeScreenIntent.SelectNotificationOption(LockScreenNotificationOption.HIDE_CONTENT)) }
                         )
 
                         NotificationOptionItem(
                             title = "Hide notifications",
                             description = "No notifications are shown on the lock screen at all.",
-                            selected = currentNotificationOption == LockScreenNotificationOption.HIDE_ALL,
-                            onSelect = { onOptionSelected(LockScreenNotificationOption.HIDE_ALL) }
+                            selected = state.notificationOption == LockScreenNotificationOption.HIDE_ALL,
+                            onSelect = { onIntent(HomeScreenIntent.SelectNotificationOption(LockScreenNotificationOption.HIDE_ALL)) }
                         )
                     }
                 }
@@ -237,7 +189,7 @@ fun HomeScreen(
         ShortcutCard(
             title = "Animation Scales",
             subtitle = "Control Window, Transition, and Animator duration scale speeds from Developer Options.",
-            statusBadge = "W: ${windowScale.label} | T: ${transitionScale.label} | A: ${animatorScale.label}",
+            statusBadge = "W: ${state.windowScale.label} | T: ${state.transitionScale.label} | A: ${state.animatorScale.label}",
             icon = Icons.Default.Speed,
             onClick = onNavigateToAnimationScales
         )
@@ -248,16 +200,7 @@ fun HomeScreen(
             subtitle = "Direct shortcut to open hidden Testing page (Phone & Wi-Fi info).",
             statusBadge = "Shortcut",
             icon = Icons.Default.Build,
-            onClick = {
-                val launched = TestingMenuLauncher.launch(context)
-                if (!launched) {
-                    onShowToast(
-                        "Unable to open Testing menu. Open Settings → About phone → Detailed info → tap Internal storage 5 times.",
-                        true,
-                        null
-                    )
-                }
-            }
+            onClick = { onIntent(HomeScreenIntent.LaunchTestingMenu) }
         )
     }
 }
